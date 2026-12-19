@@ -238,40 +238,41 @@ def add_properties_page( wb, title_format, event, raceNumber ):
 
 	ws = wb.add_worksheet('--CrossMgr-Properties')
 	row = write_row_data( ws, 0, property_headers, title_format )
-	row_data = [
-		'-'.join( (competition.name, event.name) ),
-		competition.organizer,
-		competition.city,
-		competition.stateProv,
-		competition.country,
-		server_date_time.strftime( '%Y-%m-%d' ),
-		server_date_time.strftime( '%H:%M' ),
-		str(timezone.get_current_timezone()),
-		raceNumber,
-		competition.discipline.name,
-		competition.using_tags,
-		['km', 'miles'][competition.distance_unit],
-		True if event.event_type == 1 else False,		# Time Trial
-		event.rfid_option,
-		str(event.min_possible_lap_time),
 
-		competition.use_sftp,
-		competition.ftp_host,
-		competition.ftp_user,
-		scramble.encode(utils.removeDiacritic(competition.ftp_password)),
-		competition.ftp_path,
-		competition.ftp_upload_during_race,
+	row_data = {
+		'Event Name':               '-'.join( (competition.name, event.name) ),
+		'Event Organizer':          competition.organizer,
+		'Event City':               competition.city,
+		'Event StateProv':          competition.stateProv,
+		'Event Country':            competition.country,
+		'Event Date':               server_date_time.strftime( '%Y-%m-%d' ),
+		'Scheduled Start':          server_date_time.strftime( '%H:%M' ),
+		'TimeZone':                 str(timezone.get_current_timezone()),
+		'Race Number':              raceNumber,
+		'Race Discipline':          competition.discipline.name,
+		'Enable RFID':              competition.using_tags,
+		'Distance Unit':            ['km', 'miles'][competition.distance_unit],
+		'Time Trial':               event.event_type == 1,		# 1 == Time Trial
+		'RFID Option':              event.rfid_option,
+		'Min Possible Lap Time':    str(event.min_possible_lap_time),
 
-		competition.ga_tracking_id,
-		event.road_race_finish_times,
-		event.dnsNoData,
-		getattr(event, 'win_and_out', False),
-		'-'.join( [competition.long_name, event.name] ) if competition.long_name else '',
-		competition.organizer_email,
-		competition.google_maps_api_key,
-	]
+		'Use SFTP':                 competition.use_sftp,
+		'FTP Host':                 competition.ftp_host,
+		'FTP User':                 competition.ftp_user,
+		'FTP Password':             scramble.encode(utils.removeDiacritic(competition.ftp_password)),
+		'FTP Path':                 competition.ftp_path,
+		'FTP Upload During Race':   competition.ftp_upload_during_race,
+
+		'GATrackingID':             competition.ga_tracking_id,
+		'Road Race Finish Times':   event.road_race_finish_times,
+		'No Data DNS':              event.dnsNoData,
+		'Win and Out':              getattr(event, 'win_and_out', False),
+		'Event Long Name':          '-'.join( [competition.long_name, event.name] ) if competition.long_name else '',
+		'Email':                    competition.organizer_email,
+		'Google Maps API Key':      competition.google_maps_api_key,
+	}
 	assert len(row_data) == len(property_headers)
-	row = write_row_data( ws, row, row_data )
+	row = write_row_data( ws, row, [row_data[p] for p in property_headers] )
 
 def get_crossmgr_excel( event_mass_start ):
 	competition = event_mass_start.competition
