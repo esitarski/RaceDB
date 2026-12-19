@@ -270,6 +270,7 @@ def add_properties_page( wb, title_format, event, raceNumber ):
 		competition.organizer_email,
 		competition.google_maps_api_key,
 	]
+	assert len(row_data) == len(property_headers)
 	row = write_row_data( ws, row, row_data )
 
 def get_crossmgr_excel( event_mass_start ):
