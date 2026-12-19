@@ -18,17 +18,17 @@ class TimeTracker:
 		self.startTime = None
 		self.curLabel = None
 		self.totals = defaultdict( float )
-		
+
 	def start( self, label ):
 		t = datetime.datetime.now()
 		if self.curLabel and self.startTime:
 			self.totals[self.curLabel] += (t - self.startTime).total_seconds()
 		self.curLabel = label
 		self.startTime = t
-		
+
 	def end( self ):
 		self.start( None )
-		
+
 	def __repr__( self ):
 		s = []
 		for lab, t in sorted( self.totals.items(), key=operator.itemgetter(1), reverse=True ):
@@ -46,9 +46,9 @@ def init_prereg(
 	ASSIGN_NEW_BIBS_FROM_SPREADSHEET_AUTO_BLANK = 2
 
 	t_track = TimeTracker()
-	
+
 	team_lookup = TeamLookup()
-		
+
 	tstart = datetime.datetime.now()
 	today = datetime.date.today()
 
@@ -61,9 +61,9 @@ def init_prereg(
 			sys.stdout.write( removeDiacritic(s) )
 			if flush:
 				sys.stdout.flush()
-	
+
 	fix_bad_license_codes()
-	
+
 	if competitionId is not None:
 		competition = Competition.objects.get( pk=competitionId )
 	else:
@@ -75,10 +75,10 @@ def init_prereg(
 		except Competition.MultipleObjectsReturned:
 			ms_write( '**** Found multiple Competitions matching: "{}"\n'.format(competition_name) )
 			return
-	
+
 	optional_events = { normalize(event.name):event for event in competition.get_events() if event.optional }
 	pattern_optional_events = defaultdict( list )
-	
+
 	# Check for duplicate event names.
 	event_name_count = defaultdict( int )
 	for event in competition.get_events():
@@ -87,13 +87,13 @@ def init_prereg(
 	for event_name, count in event_name_count.items():
 		if count > 1:
 			ms_write( '**** Error: Duplicate Optional Event Name: "{}".  Perferences to Optional Events may not work properly.\n'.format(event_name) )
-	
+
 	role_code = {}
 	for role_type, roles in Participant.COMPETITION_ROLE_CHOICES:
 		role_code.update( { '{}'.format(name).lower().replace(' ','').replace('.',''):code for code, name in roles } )
-		
+
 	# Construct a cache to find categories quicker.
-	
+
 	category_code_gender_suffix = re.compile( r'\(Open\)$|\(Men\)$|\(Women\)$' )
 	cat_gender = defaultdict( list )
 	category_numbers_set = {None: set()}
@@ -101,7 +101,7 @@ def init_prereg(
 		cat_gender[category.code].append( (category, category.gender) )
 		cn = competition.get_category_numbers( category )
 		category_numbers_set[category] = cn.get_numbers() if cn else set()
-	
+
 	category_finder = CategoryFinder( competition.category_format.category_set.all() )
 	def get_category( category_code_search ):
 		return category_finder.fullmatch( category_code_search )
@@ -114,22 +114,22 @@ def init_prereg(
 				return category
 		return None
 	'''
-	
+
 	times = defaultdict(float)
-	
+
 	has_legal_entity = competition.legal_entity
 	ifm = standard_field_map( exclude = ([] if has_legal_entity else ['waiver']) )
 	if has_legal_entity:
 		waiver_signed_date = competition.legal_entity.waiver_expiry_date + datetime.timedelta(days=1)
-	
+
 	# Process the records in large transactions for efficiency.
 	def process_ur_records( ur_records ):
 		for i, ur in ur_records:
-			
+
 			suggested_bib = number_set_bib = None
-			
+
 			t_track.start( 'get_fields_from_row' )
-		
+
 			v = ifm.finder( ur )
 			date_of_birth	= v('date_of_birth', None)
 			try:
@@ -140,7 +140,7 @@ def init_prereg(
 				)
 				date_of_birth = None
 			date_of_birth 	= date_of_birth if date_of_birth != invalid_date_of_birth else None
-			
+
 			uci_code = to_str(v('uci_code', None))
 			# If no date of birth, get it from the UCI code.
 			if not date_of_birth and uci_code and not uci_code.isdigit():
@@ -148,7 +148,7 @@ def init_prereg(
 					date_of_birth = datetime.date( int(uci_code[3:7]), int(uci_code[7:9]), int(uci_code[9:11]) )
 				except Exception:
 					pass
-			
+
 			# If no date of birth, make one up based on the age.
 			age = to_int(v('age', None))
 			if not date_of_birth and age:
@@ -156,20 +156,20 @@ def init_prereg(
 				year_only_dob = True
 			else:
 				year_only_dob = False
-			
+
 			# As a last resort, pick the default DOB
 			date_of_birth 	= date_of_birth or invalid_date_of_birth
-			
+
 			license_code	= (to_int_str(v('license_code', '')) or '').upper().strip() or None
 			last_name		= to_str(v('last_name',''))
 			first_name		= to_str(v('first_name',''))
 			name			= to_str(v('name',''))
 			if not name:
 				name = ' '.join( n for n in [first_name, last_name] if n )
-			
+
 			gender			= to_str(v('gender',''))
 			gender			= gender_from_str(gender) if gender else None
-			
+
 			email			= to_str(v('email', None))
 			phone			= to_phone(v('phone', None))
 			city			= to_str(v('city', None))
@@ -177,7 +177,7 @@ def init_prereg(
 			zip_postal		= to_str(v('zip_postal', None))
 			if zip_postal:
 				zip_postal = validate_postal_code( zip_postal )
-			
+
 			preregistered	= to_bool(v('preregistered', True))
 			paid			= to_bool(v('paid', None))
 			suggested_bib	= (to_int(v('bib', None)) or None)
@@ -188,7 +188,7 @@ def init_prereg(
 			if not team_name:
 				team_name = club_name
 			category_code   = to_str(v('category_code', None))
-			
+
 			est_kmh			= to_float(v('est_kmh', None))
 			est_mph			= to_float(v('est_mph', None))
 			if est_mph is not None:
@@ -205,29 +205,29 @@ def init_prereg(
 					seed_option = 3
 				else:
 					seed_option = 1
-			
+
 			uci_id			= to_uci_id(v('uci_id', None))
 			nation_code		= to_str(v('nation_code', None))
 			nationality		= to_str(v('nationality', None))
 			if nationality and len(nationality) == 3 and nationality.upper() == nationality and not nation_code:
 				nation_code = nationality
 				nationality = None
-			
+
 			emergency_contact_name = to_str(v('emergency_contact_name', None))
 			emergency_contact_phone = to_phone(v('emergency_contact_phone', None))
 			emergency_medical = to_str(v('emergency_medical', None))
-			
+
 			participant_optional_events = []
 			for pattern, events in pattern_optional_events.items():
 				included = to_bool(v(pattern, False))
 				participant_optional_events.extend( (event, included) for event in events )
-			
+
 			race_entered    = to_str(v('race_entered', None))
-			
+
 			role			= role_code.get( v('role','').lower().replace(' ', '').replace('.', ''), None )
 			waiver			= to_bool(v('waiver',None))
 			license_checked	= to_bool(v('license_checked',None))
-			
+
 			#------------------------------------------------------------------------------
 			# Get LicenseHolder.
 			#
@@ -253,10 +253,10 @@ def init_prereg(
 							gender = category.gender
 
 				t_track.start( 'get_license_holder' )
-			
+
 				if uci_id:
 					license_holder = LicenseHolder.objects.filter( uci_id=uci_id ).first()
-					
+
 				if not license_holder and license_code and license_code.upper() != 'TEMP':
 					try:
 						license_holder = LicenseHolder.objects.get( license_code=license_code )
@@ -269,7 +269,7 @@ def init_prereg(
 					# Case insensitive comparison, accents ignored for names.
 					if not (last_name and first_name):
 						continue
-						
+
 					q = Q( search_text__startswith=utils.get_search_text([last_name, first_name]) )
 					if date_of_birth and date_of_birth != invalid_date_of_birth:
 						if year_only_dob:
@@ -278,7 +278,7 @@ def init_prereg(
 							q &= Q( date_of_birth=date_of_birth )
 					if gender is not None:
 						q &= Q( gender=gender )
-					
+
 					try:
 						license_holder = LicenseHolder.objects.get( q )
 					except LicenseHolder.DoesNotExist:
@@ -321,7 +321,7 @@ def init_prereg(
 							)
 						)
 						continue
-				
+
 				# Update the license_holder record with all new information.
 				t_track.start( 'update_license_holder' )
 				if set_attributes( license_holder, {
@@ -351,7 +351,7 @@ def init_prereg(
 							)
 						)
 						continue
-				
+
 				#------------------------------------------------------------------------------
 				# Get Team
 				#
@@ -366,13 +366,13 @@ def init_prereg(
 						)
 						ms_write( msg )
 					team = team_lookup[team_name]
-				
+
 				#------------------------------------------------------------------------------
 				t_track.start( 'get_participant' )
 				participant_keys = { 'competition': competition, 'license_holder': license_holder, }
 				if category is not None:
 					participant_keys['category'] = category
-				
+
 				try:
 					participant = Participant.objects.get( **participant_keys )
 					participant_created = False
@@ -384,19 +384,19 @@ def init_prereg(
 						i, name,
 					) )
 					continue
-				
+
 				# First get the defaults based on previous hints and categories.
 				t_track.start( 'init_participant_defaults' )
 				participant.init_default_values()
-				
+
 				# Now, override default values with specified ones.
 				# Except for the bib number, which we process seperately.
 				t_track.start( 'override_participant_defaults' )
 				for attr, value in (
 						('category',category),
 						('tag',tag), ('note',note),
-						('preregistered',preregistered), ('paid',paid), 
-						('seed_option',seed_option), ('est_kmh',est_kmh), 
+						('preregistered',preregistered), ('paid',paid),
+						('seed_option',seed_option), ('est_kmh',est_kmh),
 						('role',role),
 						('license_checked',license_checked),
 					):
@@ -404,7 +404,7 @@ def init_prereg(
 						setattr( participant, attr, value )
 				if team_name:
 					participant.team = team
-				
+
 				# Ensure the existing bib number is compatible with the category.
 				t_track.start( 'update_bib_new_category' )
 				participant.update_bib_new_category( category_numbers_set[participant.category] )
@@ -412,13 +412,13 @@ def init_prereg(
 				# Try to get the missing bib from the number set and license holder.
 				if not participant.bib and competition.number_set:
 					participant.bib = competition.number_set.get_bib( competition, license_holder, category, category_numbers_set[participant.category] )
-					
+
 				if participant.bib and suggested_bib and assign_bibs_option and participant.bib != suggested_bib:
 					ms_write( '**** Row {}: {} Category="{}" Name="{}"\n'.format(
 						i, f'Cannot assign new Bib={suggested_bib} as participant already has Bib={participant.bib} from the Number Set.',
 						category_code, name,
 					) )
-					
+
 				# If requested, ignore participants with missing bibs.
 				if assign_bibs_option == 3 and not suggested_bib:
 					ms_write( '**** Row {}: {} Category="{}" Name="{}"\n'.format(
@@ -436,10 +436,10 @@ def init_prereg(
 							category_code, name,
 						) )
 						break
-						
+
 					#---------------------------------------------------
 					if suggested_bib:
-						if assign_bibs_option in (1, 2, 3):						
+						if assign_bibs_option in (1, 2, 3):
 							# Get a bib using the suggested one.  This will be execute if assign_bibs == 3.
 							# This is really, really slow.  FIXLATER.
 							bib_auto, context = participant.get_bib_auto( suggested_bib )
@@ -448,7 +448,7 @@ def init_prereg(
 								if competition.number_set:
 									competition.number_set.assign_bib( participant.license_holder, bib_auto )
 								break
-								
+
 							# Report a detailed error if there is a failure with the suggested bib.
 							available_numbers, allocated_numbers, lost_bibs, category_numbers_defined = context
 							if suggested_bib not in available_numbers:
@@ -462,7 +462,7 @@ def init_prereg(
 									category_code, name,
 								) )
 							break
-								
+
 					#---------------------------------------------------
 					else: # no suggested_bib:
 						# There is no suggested bib.
@@ -478,13 +478,13 @@ def init_prereg(
 									category_code, name,
 								) )
 								break
-					
-					# Unconditional break so we don't repeat the loop.			
+
+					# Unconditional break so we don't repeat the loop.
 					break
-				
+
 				# If we have an assigned bib, check all constraints so we do not get incorrect bibs allocated.
 				t_track.start( 'validate_bib' )
-				if participant.bib:					
+				if participant.bib:
 					if participant.bib not in category_numbers_set[participant.category]:
 						ms_write( f'**** Row {i}: Error: Bib Number is out of range for Category\nBib={bib} Category={category_code} License={license_code} Name="{name}"\n' )
 						participant.bib = None
@@ -496,7 +496,7 @@ def init_prereg(
 						participant.bib = None
 
 				participant.preregistered = True
-				
+
 				t_track.start( 'participant_save' )
 				try:
 					truncate_char_fields(participant).save()
@@ -510,10 +510,10 @@ def init_prereg(
 						ms_write( '{}\n'.format(integrity_error_message) )
 						ms_write( '{}\n'.format(conflict_participant) )
 					continue
-				
+
 				t_track.start( 'add_to_default_optional_events' )
 				participant.add_to_default_optional_events()
-				
+
 				if participant_optional_events:
 					participant_optional_events = {
 						event:(included and event.could_participate(participant))
@@ -529,20 +529,20 @@ def init_prereg(
 					)
 				else:
 					override_events_str = ''
-				
+
 				if waiver is not None:
 					t_track.start( 'waiver' )
 					if waiver:
 						participant.sign_waiver_now( waiver_signed_date )
 					else:
 						participant.unsign_waiver_now()
-						
+
 				if not category and not participant_optional_events:
 					t_track.start( 'add_other_categories' )
 					participant.add_other_categories()
-				
+
 				t_track.end()
-				
+
 				ms_write( '{created:} Row {row:>6}: {uci:>11} {license:>12} bib={bib:>4}, {lname}, {fname}, "{cat_code}", {city}, {state_prov} {ov}\n'.format(
 						created='*' if participant_created else ' ',
 						row=i,
@@ -557,7 +557,7 @@ def init_prereg(
 						ov=override_events_str,
 					)
 				)
-	
+
 	sheet_name = None
 	if worksheet_contents is not None:
 		wb = load_workbook( filename = io.BytesIO(worksheet_contents), read_only=True, data_only=True )
@@ -567,7 +567,7 @@ def init_prereg(
 		except Exception:
 			fname = worksheet_name
 		wb = load_workbook( filename = fname, read_only=True, data_only=True )
-	
+
 	try:
 		sheet_name = sheet_name or wb.sheetnames[0]
 		ws = wb[sheet_name]
@@ -575,15 +575,15 @@ def init_prereg(
 	except Exception:
 		ms_write( 'Cannot find sheet "{}"\n'.format(sheet_name) )
 		return
-	
+
 	participant_current_count = 0
 	ur_records = []
-	
+
 	for r, row in enumerate(ws.iter_rows()):
 		if r == 0:
 			# Get the header fields from the first row.
 			fields = ['{}'.format(v.value).strip() for v in row]
-			
+
 			# Add all Optional Event patterns.
 			for field in fields:
 				try:
@@ -595,7 +595,7 @@ def init_prereg(
 						pattern_optional_events[pattern].append( event )
 			for pattern in pattern_optional_events.keys():
 				ifm.set_aliases( pattern, (pattern,) )
-			
+
 			ifm.set_headers( fields )
 			ms_write( 'Header Row:\n' )
 			for col, f in enumerate(fields, 1):
@@ -607,34 +607,34 @@ def init_prereg(
 						ms_write( '        {}. {} --> {}\n'.format(col, f, name) )
 					else:
 						ms_write( '        {}. ****{} (Ignored)\n'.format(col, f) )
-			
+
 			fields_lower = [f.lower() for f in fields]
 			if clear_existing or 'bib' in ifm:
 				ms_write( 'Recording previous license checks...\n' )
 				if competition.report_label_license_check:
 					t_track.start( 'license_check_state_refresh' )
 					LicenseCheckState.refresh()
-	
+
 				ms_write( 'Clearing existing Participants...\n' )
 				t_track.start( 'clearing_existing_participants' )
 				large_delete_all( Participant, Q(competition=competition) )
-			
+
 			if 'license_code' not in ifm and 'uci_id' not in ifm:
 				ms_write( 'Header Row must contain one of (or both) License or UCIID.  Aborting.\n' )
 				return
-			
+
 			ms_write( '\n' )
-			
+
 			participant_current_count = competition.get_participants().count()
 			continue
-			
+
 		ur_records.append( (r+1, [v.value for v in row]) )
 		if len(ur_records) == 300:
 			process_ur_records( ur_records )
 			ur_records[:] = []
-			
+
 	process_ur_records( ur_records )
-	
+
 	participant_new_count = competition.get_participants().count() - participant_current_count
 	ms_write( '\n' )
 	ms_write( f'Participants Added: {participant_new_count}' )

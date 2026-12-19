@@ -111,7 +111,8 @@ def getSrcStr( fname ):
 	if ftype == 'jpeg':
 		ftype = 'jpg'
 	with open(fname, 'rb') as f:
-		return 'data:image/{};base64,{}'.format(ftype, base64.encodestring(f.read()))
+		return f"data:image/{ftype};base64,{base64.b64encode(f.read()).decode('ascii')}"
+
 
 KmToMiles = 0.621371192
 MilesToKm = 1.0 / KmToMiles
@@ -420,9 +421,6 @@ class CategoryFinder:
 		if m:
 			return self.categories[int(m.lastgroup[1:])]  # extracts i from 'p{i}'
 		return None
-
-	def __call__( self, s, gender_code ):
-		return self.fullmatch( s, gender_code )
 
 class CategoryFormat(models.Model):
 	name = models.CharField( max_length = 32, default = '', verbose_name = _('Name') )
